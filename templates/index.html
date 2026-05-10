@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Python Test Generator</title>
+
+  <!-- Prism.js syntax highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" defer></script>
+
+  <style>
+    /* ── Reset & variables ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --border:   #2e3247;
+      --text:     #e2e8f0;
+      --muted:    #718096;
+      --accent:   #7c3aed;
+      --accent2:  #a855f7;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --yellow:   #eab308;
+      --blue:     #3b82f6;
+      --radius:   10px;
+      --shadow:   0 4px 24px rgba(0,0,0,.45);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+      padding: 2rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(124,58,237,.25) 0%, transparent 70%);
+    }
+    header h1 { font-size: 2rem; font-weight: 700; position: relative; letter-spacing: -.5px; }
+    header p  { color: #a5b4fc; margin-top: .25rem; position: relative; font-size: .95rem; }
+
+    /* ── Layout ────────────────────────────────────────────────────── */
+    main { max-width: 960px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+
+    /* ── Card ──────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: .85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── Tabs ──────────────────────────────────────────────────────── */
+    .tab-bar { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: .4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .875rem;
+      transition: all .2s;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Inputs ────────────────────────────────────────────────────── */
+    input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .6rem .9rem;
+      border-radius: 6px;
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    input[type="text"]::placeholder { color: var(--muted); }
+
+    .row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+    .col { flex: 1 1 200px; }
+    label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
+
+    /* ── Run button ────────────────────────────────────────────────── */
+    #run-btn {
+      padding: .65rem 1.8rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity .2s, transform .1s;
+      flex-shrink: 0;
+    }
+    #run-btn:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+    #run-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Upload zone ───────────────────────────────────────────────── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(124,58,237,.07);
+    }
+    .upload-zone input[type="file"] { display: none; }
+    .upload-zone .icon { font-size: 2rem; }
+    .upload-zone p { color: var(--muted); font-size: .875rem; margin-top: .5rem; }
+    #upload-status { font-size: .8rem; color: var(--green); margin-top: .5rem; min-height: 1.2em; }
+
+    /* ── Progress steps ────────────────────────────────────────────── */
+    .steps { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: .5rem; }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: .35rem .9rem;
+      font-size: .8rem;
+      color: var(--muted);
+      transition: all .3s;
+    }
+    .step.active  { border-color: var(--blue);  color: var(--blue);  background: rgba(59,130,246,.1); }
+    .step.done    { border-color: var(--green); color: var(--green); background: rgba(34,197,94,.1); }
+    .step.error   { border-color: var(--red);   color: var(--red);   background: rgba(239,68,68,.1); }
+    .step-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: currentColor;
+    }
+    .step.active .step-dot { animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+
+    #progress-msg { font-size: .85rem; color: var(--muted); margin-top: .5rem; min-height: 1.2em; }
+
+    /* ── Stats row ─────────────────────────────────────────────────── */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat .num  { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .stat .lbl  { font-size: .75rem; color: var(--muted); margin-top: .3rem; text-transform: uppercase; letter-spacing: .06em; }
+    .stat.green { border-color: var(--green); }
+    .stat.green .num { color: var(--green); }
+    .stat.red   { border-color: var(--red); }
+    .stat.red   .num { color: var(--red); }
+    .stat.yellow{ border-color: var(--yellow); }
+    .stat.yellow .num { color: var(--yellow); }
+
+    /* ── Code editor ───────────────────────────────────────────────── */
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .75rem;
+    }
+    .code-header span { font-weight: 600; font-size: .9rem; }
+    .copy-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .25rem .75rem;
+      border-radius: 5px;
+      font-size: .78rem;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .code-wrap {
+      position: relative;
+      max-height: 520px;
+      overflow-y: auto;
+      border-radius: 8px;
+      background: #1d1f21;
+    }
+    .code-wrap pre {
+      margin: 0 !important;
+      border-radius: 8px !important;
+      font-size: .82rem !important;
+    }
+    /* streaming raw code before highlight */
+    #code-raw {
+      display: block;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: .82rem;
+      color: #cdd6f4;
+      white-space: pre;
+      padding: 1rem;
+      line-height: 1.5;
+    }
+
+    /* ── Test output ───────────────────────────────────────────────── */
+    #test-output {
+      background: #1d1f21;
+      color: #cdd6f4;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: .8rem;
+      border-radius: 8px;
+      padding: 1rem;
+      max-height: 380px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ── Alert ─────────────────────────────────────────────────────── */
+    .alert {
+      padding: .75rem 1rem;
+      border-radius: 6px;
+      font-size: .875rem;
+      border-left: 4px solid;
+      margin-bottom: 1rem;
+    }
+    .alert-error  { background: rgba(239,68,68,.1);  border-color: var(--red);   color: #fca5a5; }
+    .alert-warn   { background: rgba(234,179,8,.1);  border-color: var(--yellow);color: #fde68a; }
+    .alert-success{ background: rgba(34,197,94,.1); border-color: var(--green); color: #86efac; }
+
+    /* ── Hidden ────────────────────────────────────────────────────── */
+    .hidden { display: none !important; }
+
+    /* ── Scrollbar ─────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤖 Python Test Generator</h1>
+  <p>Generate &amp; run tests automatically</p>
+</header>
+
+<main>
+
+  <!-- ── Configuration card ──────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">Project Configuration</div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="path">📁 Project Path</button>
+      <button class="tab-btn"        data-tab="upload">⬆️ Upload Files</button>
+    </div>
+
+    <div id="tab-path" class="tab-panel active">
+      <label for="project-path">Absolute path to Python project or file</label>
+      <input type="text" id="project-path"
+             placeholder="e.g. C:\Users\you\my_project  or  /home/you/my_project" />
+    </div>
+
+    <div id="tab-upload" class="tab-panel">
+      <div class="upload-zone" id="drop-zone">
+        <input type="file" id="file-input" multiple accept=".py" />
+        <div class="icon">📂</div>
+        <p>Drop <strong>.py</strong> files here or <u style="cursor:pointer">click to browse</u></p>
+      </div>
+      <div id="upload-status"></div>
+    </div>
+
+    <br/>
+    <div class="row">
+      <div class="col">
+        <label for="test-type">Test Type</label>
+        <select id="test-type">
+          <option value="unit">Unit Tests</option>
+          <option value="integration">Integration Tests</option>
+          <option value="static">Static Analysis</option>
+          <option value="coverage">Coverage Tests</option>
+          <option value="all">All Types</option>
+        </select>
+      </div>
+      <button id="run-btn">🚀 Generate &amp; Run Tests</button>
+    </div>
+  </div>
+
+  <!-- ── Progress card ───────────────────────────────────────────────── -->
+  <div class="card hidden" id="progress-card">
+    <div class="card-title">Progress</div>
+    <div class="steps">
+      <div class="step" id="step-reading">
+        <span class="step-dot"></span> Reading Files
+      </div>
+      <div class="step" id="step-generating">
+        <span class="step-dot"></span> Generating Tests
+      </div>
+      <div class="step" id="step-running">
+        <span class="step-dot"></span> Running Tests
+      </div>
+    </div>
+    <div id="progress-msg"></div>
+  </div>
+
+  <!-- ── Alert area ──────────────────────────────────────────────────── -->
+  <div id="alert-area"></div>
+
+  <!-- ── Results card ────────────────────────────────────────────────── -->
+  <div class="card hidden" id="results-card">
+    <div class="card-title">Test Results</div>
+    <div class="stats">
+      <div class="stat" id="stat-total">
+        <div class="num" id="v-total">—</div>
+        <div class="lbl">Total</div>
+      </div>
+      <div class="stat green" id="stat-passed">
+        <div class="num" id="v-passed">—</div>
+        <div class="lbl">Passed ✅</div>
+      </div>
+      <div class="stat red" id="stat-failed">
+        <div class="num" id="v-failed">—</div>
+        <div class="lbl">Failed ❌</div>
+      </div>
+      <div class="stat yellow" id="stat-errors">
+        <div class="num" id="v-errors">—</div>
+        <div class="lbl">Errors ⚠️</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Generated code card ─────────────────────────────────────────── -->
+  <div class="card hidden" id="code-card">
+    <div class="code-header">
+      <span>Generated Test Code</span>
+      <button class="copy-btn" id="copy-btn">📋 Copy</button>
+    </div>
+    <div class="code-wrap" id="code-wrap">
+      <!-- Raw streaming output shown here, replaced by highlighted version when complete -->
+      <code id="code-raw"></code>
+    </div>
+  </div>
+
+  <!-- ── pytest output card ──────────────────────────────────────────── -->
+  <div class="card hidden" id="output-card">
+    <div class="card-title">pytest Output</div>
+    <pre id="test-output"></pre>
+  </div>
+
+</main>
+
+<script>
+"use strict";
+
+/* ── State ─────────────────────────────────────────────────────────────── */
+let uploadedPath = null;   // path returned by /api/upload
+let streamedCode = "";     // accumulated raw code chunks
+
+/* ── Utility ───────────────────────────────────────────────────────────── */
+const $  = id => document.getElementById(id);
+const show  = el => el.classList.remove("hidden");
+const hide  = el => el.classList.add("hidden");
+
+function alert_(msg, kind = "error") {
+  const div = document.createElement("div");
+  div.className = `alert alert-${kind}`;
+  div.textContent = msg;
+  const area = $("alert-area");
+  area.innerHTML = "";
+  area.appendChild(div);
+  show(area);
+}
+function clearAlert() {
+  $("alert-area").innerHTML = "";
+  hide($("alert-area"));
+}
+
+/* ── Tab switching ─────────────────────────────────────────────────────── */
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+/* ── File upload ───────────────────────────────────────────────────────── */
+const dropZone = $("drop-zone");
+const fileInput = $("file-input");
+
+dropZone.addEventListener("click", () => fileInput.click());
+
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropZone.classList.remove("drag-over");
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener("change", e => handleFiles(e.target.files));
+
+async function handleFiles(fileList) {
+  if (!fileList.length) return;
+  const form = new FormData();
+  for (const f of fileList) form.append("files", f);
+  $("upload-status").textContent = "Uploading…";
+  try {
+    const res = await fetch("/api/upload", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) { $("upload-status").textContent = "❌ " + (data.error || "Upload failed"); return; }
+    uploadedPath = data.path;
+    $("upload-status").textContent = `✅ Uploaded ${data.files.length} file(s): ${data.files.join(", ")}`;
+  } catch (err) {
+    $("upload-status").textContent = "❌ Network error: " + err.message;
+  }
+}
+
+/* ── Step helpers ──────────────────────────────────────────────────────── */
+function resetSteps() {
+  ["step-reading","step-generating","step-running"].forEach(id => {
+    $( id).className = "step";
+  });
+}
+function activateStep(id) { $(id).className = "step active"; }
+function doneStep(id)     { $(id).className = "step done";   }
+function errorStep(id)    { $(id).className = "step error";  }
+
+/* ── SSE event handlers ────────────────────────────────────────────────── */
+function handleSSE(type, data) {
+  switch (type) {
+
+    case "progress": {
+      $("progress-msg").textContent = data.message;
+      const stepMap = {
+        "reading":          ["step-reading",    false],
+        "reading_done":     ["step-reading",    true],
+        "generating":       ["step-generating", false],
+        "generating_done":  ["step-generating", true],
+        "running":          ["step-running",    false],
+      };
+      if (stepMap[data.step]) {
+        const [stepId, done] = stepMap[data.step];
+        done ? doneStep(stepId) : activateStep(stepId);
+      }
+      break;
+    }
+
+    case "files":
+      // files listed in progress msg; nothing extra needed
+      break;
+
+    case "code_chunk":
+      streamedCode += data.chunk;
+      $("code-raw").textContent = streamedCode;
+      show($("code-card"));
+      // auto-scroll the code pane
+      const wrap = $("code-wrap");
+      wrap.scrollTop = wrap.scrollHeight;
+      break;
+
+    case "code_complete": {
+      // Replace raw text with Prism-highlighted version
+      const pre  = document.createElement("pre");
+      const code = document.createElement("code");
+      code.className = "language-python";
+      code.textContent = data.code;
+      pre.appendChild(code);
+      $("code-wrap").innerHTML = "";
+      $("code-wrap").appendChild(pre);
+      if (window.Prism) Prism.highlightElement(code);
+      // Store for copy
+      $("copy-btn").dataset.code = data.code;
+      break;
+    }
+
+    case "results": {
+      doneStep("step-running");
+      $("v-total").textContent  = data.total;
+      $("v-passed").textContent = data.passed;
+      $("v-failed").textContent = data.failed;
+      $("v-errors").textContent = data.errors;
+      show($("results-card"));
+
+      if (data.output) {
+        $("test-output").textContent = data.output;
+        show($("output-card"));
+      }
+      if (data.error_message) {
+        alert_("Runner error: " + data.error_message, "warn");
+      }
+      if (data.success) {
+        alert_(`All ${data.passed} test(s) passed! 🎉`, "success");
+      } else if (data.failed || data.errors) {
+        alert_(`${data.failed} failed, ${data.errors} error(s).`, "error");
+      }
+      break;
+    }
+
+    case "error":
+      errorStep("step-reading");
+      errorStep("step-generating");
+      errorStep("step-running");
+      alert_(data.message, "error");
+      $("progress-msg").textContent = "Stopped due to error.";
+      break;
+
+    case "done":
+      $("progress-msg").textContent = "Complete ✅";
+      $("run-btn").disabled = false;
+      break;
+  }
+}
+
+/* ── SSE line buffer (chunks may span line boundaries) ──────────────────── */
+function makeLineBuffer(onLine) {
+  let buf = "";
+  return function(chunk) {
+    buf += chunk;
+    const lines = buf.split("\n");
+    buf = lines.pop();          // keep the incomplete tail
+    for (const line of lines) onLine(line);
+  };
+}
+
+/* ── Run button ────────────────────────────────────────────────────────── */
+$("run-btn").addEventListener("click", async () => {
+  clearAlert();
+  streamedCode = "";
+
+  // Determine project path
+  const activeTab = document.querySelector(".tab-btn.active").dataset.tab;
+  let projectPath;
+  if (activeTab === "path") {
+    projectPath = $("project-path").value.trim();
+    if (!projectPath) { alert_("Please enter a project path."); return; }
+  } else {
+    if (!uploadedPath) { alert_("Please upload at least one .py file first."); return; }
+    projectPath = uploadedPath;
+  }
+
+  const testType = $("test-type").value;
+
+  // Reset UI
+  $("run-btn").disabled = true;
+  hide($("results-card"));
+  hide($("output-card"));
+  hide($("code-card"));
+  $("code-wrap").innerHTML = '<code id="code-raw"></code>';
+  show($("progress-card"));
+  resetSteps();
+  activateStep("step-reading");
+
+  try {
+    const response = await fetch("/api/run-tests", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ project_path: projectPath, test_type: testType }),
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      alert_(err.error || `HTTP ${response.status}`);
+      $("run-btn").disabled = false;
+      return;
+    }
+
+    const reader  = response.body.getReader();
+    const decoder = new TextDecoder();
+    const feed    = makeLineBuffer(line => {
+      if (!line.startsWith("data: ")) return;
+      try {
+        const { type, data } = JSON.parse(line.slice(6));
+        handleSSE(type, data);
+      } catch (_) {}
+    });
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      feed(decoder.decode(value, { stream: true }));
+    }
+
+  } catch (err) {
+    alert_("Network error: " + err.message);
+    $("run-btn").disabled = false;
+  }
+});
+
+/* ── Copy button ───────────────────────────────────────────────────────── */
+$("copy-btn").addEventListener("click", async () => {
+  const code = $("copy-btn").dataset.code || streamedCode;
+  if (!code) return;
+  await navigator.clipboard.writeText(code).catch(() => {});
+  const btn = $("copy-btn");
+  btn.textContent = "✅ Copied!";
+  setTimeout(() => { btn.textContent = "📋 Copy"; }, 2000);
+});
+
+/* ── Allow pressing Enter in the path input ─────────────────────────────── */
+$("project-path").addEventListener("keydown", e => {
+  if (e.key === "Enter") $("run-btn").click();
+});
+</script>
+</body>
+</html>
